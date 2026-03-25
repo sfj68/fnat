@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>FIVE NIGHTS AT THE TERMINAL</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+:root {
+  --green: #00ff41;
+  --dim-green: #00aa2a;
+  --dark-green: #003b10;
+  --black: #000a02;
+  --red: #ff2222;
+  --amber: #ffb000;
+  --dim: #004d18;
+  --panel-bg: #010c03;
+  --btn-h: 52px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+html, body {
+  background: var(--black);
+  color: var(--green);
+  font-family: 'Share Tech Mono', monospace;
+  height: 100%; width: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* CRT scanlines */
+body::before {
+  content:''; position:fixed; inset:0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+  pointer-events:none; z-index:1000;
+}
+body::after {
+  content:''; position:fixed; inset:0;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.65) 100%);
+  pointer-events:none; z-index:999;
+}
+
+/* ═══════════════════════════════════════════
+   DESKTOP LAYOUT (≥ 700px wide)
+════════════════════════════════════════════ */
+#game-wrapper {
+  width:100%; height:100%;
+  display:flex; flex-direction:column;
+  padding:5px; gap:4px;
+}
+
+#header {
+  display:flex; justify-content:space-between; align-items:center;
+  border:1px solid var(--dim); padding:2px 10px;
+  background:var(--panel-bg); flex-shrink:0;
+}
+#title { font-family:'VT323',monospace; font-size:clamp(14px,2.5vw,20px); letter-spacing:3px; text-shadow:0 0 8px var(--green); white-space:nowrap; }
+#time-display { font-family:'VT323',monospace; font-size:clamp(20px,4vw,30px); color:var(--amber); text-shadow:0 0 12px var(--amber); letter-spacing:2px; }
+#night-display { font-family:'VT323',monospace; font-size:clamp(13px,2vw,18px); color:var(--dim-green); letter-spacing:2px; }
+
+#main-area { display:flex; flex:1; gap:4px; min-height:0; }
+
+/* ── FP PANEL ── */
+#fp-panel {
+  flex:1; border:1px solid var(--dim); background:var(--panel-bg);
+  display:flex; flex-direction:column; overflow:hidden; position:relative; min-width:0;
+}
+#fp-label {
+  font-family:'VT323',monospace; font-size:13px; color:var(--dim-green);
+  padding:2px 8px; border-bottom:1px solid var(--dim);
+  display:flex; justify-content:space-between; flex-shrink:0;
+}
+#fp-scene {
+  flex:1; display:flex; align-items:center; justify-content:center;
+  overflow:hidden; position:relative;
+}
+#fp-art {
+  font-size:clamp(9px,1.15vw,13px);
+  line-height:1.18; white-space:pre;
+  color:var(--green); text-shadow:0 0 4px rgba(0,255,65,0.25);
+  transition:color .12s, text-shadow .12s;
+  user-select:none;
+}
+#light-flash {
+  position:absolute; inset:0; background:rgba(255,255,200,0.07);
+  pointer-events:none; opacity:0; transition:opacity .06s; z-index:5;
+}
+#light-flash.on { opacity:1; }
+#powerout-msg {
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  background:#000; z-index:8; opacity:0; pointer-events:none; transition:opacity .5s;
+  font-family:'VT323',monospace; font-size:clamp(20px,5vw,36px); color:var(--red);
+  text-shadow:0 0 18px var(--red); letter-spacing:3px; text-align:center; line-height:1.6;
+}
+#powerout-msg.on { opacity:1; }
+
+/* Camera tablet */
+#cam-tablet {
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  background:#000a02;
+  transform:translateY(100%);
+  transition:transform .28s cubic-bezier(.22,1,.36,1);
+  z-index:10;
+}
+#cam-tablet.open { transform:translateY(0); }
+#cam-tablet-header {
+  display:flex; justify-content:space-between; align-items:center;
+  border-bottom:1px solid var(--dim); padding:3px 10px; flex-shrink:0;
+  font-family:'VT323',monospace; font-size:14px; color:var(--dim-green);
+}
+#cam-feed-area { flex:1; display:flex; overflow:hidden; min-height:0; }
+#cam-feed {
+  flex:1; display:flex; align-items:center; justify-content:center;
+  font-size:clamp(9px,1.1vw,12px); line-height:1.2; white-space:pre;
+  padding:6px; color:var(--green); position:relative; overflow:hidden;
+}
+#cam-feed-content { position:relative; z-index:2; }
+#cam-static {
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-size:11px; line-height:1.1; white-space:pre; color:var(--dim);
+  pointer-events:none; opacity:0; z-index:3; transition:opacity .05s;
+}
+#cam-sidebar {
+  width:110px; border-left:1px solid var(--dim); display:flex; flex-direction:column;
+  padding:5px; gap:3px; flex-shrink:0; overflow-y:auto;
+}
+#cam-sidebar-label {
+  font-family:'VT323',monospace; font-size:13px; color:var(--dim-green);
+  border-bottom:1px solid var(--dim); padding-bottom:2px; margin-bottom:2px; flex-shrink:0;
+}
+.cam-btn {
+  background:#000; border:1px solid var(--dim); color:var(--dim-green);
+  font-family:'Share Tech Mono',monospace; font-size:9px;
+  padding:4px; cursor:pointer; text-align:left;
+  transition:all .1s; line-height:1.3; flex-shrink:0;
+  min-height:32px; display:flex; align-items:center;
+}
+.cam-btn:hover,.cam-btn:active { border-color:var(--green); color:var(--green); }
+.cam-btn.selected { border-color:var(--green); color:var(--green); background:var(--dark-green); }
+.cam-btn.motion { border-color:var(--amber); color:var(--amber); animation:pulse .7s infinite; }
+.cam-btn.atdoor { border-color:var(--red); color:var(--red); animation:pulse .4s infinite; }
+
+/* ── RIGHT PANEL (desktop sidebar) ── */
+#right-panel { width:230px; display:flex; flex-direction:column; gap:4px; }
+
+#power-panel { border:1px solid var(--dim); background:var(--panel-bg); padding:5px 10px; flex-shrink:0; }
+#power-label { font-family:'VT323',monospace; font-size:15px; color:var(--dim-green); margin-bottom:2px; }
+#power-bar-outer { border:1px solid var(--dim); height:13px; background:#000; overflow:hidden; }
+#power-bar-inner { height:100%; background:var(--green); transition:width .4s, background .4s; box-shadow:0 0 5px var(--green); }
+#power-pct { font-family:'VT323',monospace; font-size:18px; text-align:right; margin-top:1px; }
+#power-drain-info { font-size:9px; color:var(--dim-green); margin-top:1px; }
+
+#controls-panel { border:1px solid var(--dim); background:var(--panel-bg); padding:5px 10px; flex-shrink:0; }
+#controls-label { font-family:'VT323',monospace; font-size:15px; color:var(--dim-green); margin-bottom:4px; }
+.ctrl-row { display:flex; gap:4px; margin-bottom:4px; }
+.ctrl-btn {
+  background:#000; border:1px solid var(--dim-green); color:var(--green);
+  font-family:'Share Tech Mono',monospace; font-size:10px;
+  padding:0 5px; cursor:pointer; flex:1; text-align:center;
+  transition:background .1s; white-space:nowrap;
+  height:var(--btn-h); display:flex; align-items:center; justify-content:center;
+  border-radius:2px;
+}
+.ctrl-btn:hover,.ctrl-btn.active { background:var(--dark-green); color:#fff; box-shadow:0 0 5px var(--green); }
+.ctrl-btn.danger { border-color:var(--red); color:var(--red); }
+.ctrl-btn.danger:hover,.ctrl-btn.danger.active { background:#200000; box-shadow:0 0 5px var(--red); }
+.ctrl-btn.warn { border-color:var(--amber); color:var(--amber); }
+.ctrl-btn.warn:hover,.ctrl-btn.warn.active { background:#150d00; box-shadow:0 0 5px var(--amber); }
+
+#look-row { display:flex; gap:3px; margin-top:3px; }
+.look-btn {
+  background:#000; border:1px solid var(--dim); color:var(--dim-green);
+  font-family:'Share Tech Mono',monospace; font-size:10px;
+  padding:0 4px; cursor:pointer; flex:1; text-align:center;
+  transition:all .1s; height:36px; display:flex; align-items:center; justify-content:center;
+  border-radius:2px;
+}
+.look-btn:hover,.look-btn.active { background:var(--dark-green); color:var(--green); border-color:var(--green); }
+.ctrl-hint { font-size:9px; color:var(--dim-green); margin-top:3px; line-height:1.6; }
+
+#anim-panel { border:1px solid var(--dim); background:var(--panel-bg); padding:5px 10px; flex-shrink:0; }
+#anim-label { font-family:'VT323',monospace; font-size:14px; color:var(--dim-green); margin-bottom:2px; }
+.anim-row { display:flex; justify-content:space-between; font-size:9px; line-height:1.9; gap:4px; }
+.anim-name { color:var(--green); flex-shrink:0; }
+.anim-loc { color:var(--dim-green); font-size:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; text-align:right; }
+.t0{color:var(--dim-green)} .t1{color:#66ee00} .t2{color:var(--amber)} .t3{color:#ff6600}
+.t4{color:var(--red);animation:pulse .5s infinite}
+
+#log-panel { border:1px solid var(--dim); background:var(--panel-bg); flex:1; display:flex; flex-direction:column; min-height:0; }
+#log-label { font-family:'VT323',monospace; font-size:13px; color:var(--dim-green); padding:2px 8px; border-bottom:1px solid var(--dim); flex-shrink:0; }
+#log-entries { flex:1; overflow-y:auto; padding:3px 7px; display:flex; flex-direction:column-reverse; min-height:0; }
+#log-entries::-webkit-scrollbar{width:3px} #log-entries::-webkit-scrollbar-thumb{background:var(--dim)}
+.log-entry { font-size:9px; line-height:1.6; border-bottom:1px solid #010a03; }
+.log-entry.warn{color:var(--amber)} .log-entry.danger{color:var(--red)} .log-entry.info{color:var(--green)} .log-entry.dim{color:var(--dim-green)}
+
+/* ═══════════════════════════════════════════
+   MOBILE LAYOUT (< 700px wide)
+   Stack: FP scene on top, button pad on bottom
+════════════════════════════════════════════ */
+#mobile-hud { display:none; }
+
+@media (max-width: 699px) {
+  #main-area { flex-direction: column; gap:3px; }
+
+  /* hide desktop sidebar */
+  #right-panel { display:none; }
+
+  /* fp panel takes most space */
+  #fp-panel { flex:1; min-height:0; }
+  #fp-art { font-size: clamp(7px, 2.3vw, 11px); }
+
+  /* power bar inline in header on mobile */
+  #header { flex-wrap:wrap; gap:2px; padding:3px 8px; }
+  #title { font-size:13px; letter-spacing:2px; }
+  #time-display { font-size:22px; }
+  #night-display { font-size:13px; }
+
+  /* mobile hud: power + buttons pinned to bottom */
+  #mobile-hud {
+    display:flex; flex-direction:column; gap:3px;
+    flex-shrink:0; padding:0 3px 3px;
+  }
+
+  #mob-power-row {
+    display:flex; align-items:center; gap:6px;
+    padding:3px 6px; background:var(--panel-bg); border:1px solid var(--dim);
+  }
+  #mob-power-label { font-family:'VT323',monospace; font-size:14px; color:var(--dim-green); white-space:nowrap; }
+  #mob-power-bar-outer { flex:1; border:1px solid var(--dim); height:12px; background:#000; overflow:hidden; }
+  #mob-power-bar-inner { height:100%; background:var(--green); transition:width .4s,background .4s; box-shadow:0 0 4px var(--green); }
+  #mob-power-pct { font-family:'VT323',monospace; font-size:16px; min-width:38px; text-align:right; }
+
+  /* entity row */
+  #mob-anim-row {
+    display:flex; gap:3px;
+    padding:2px 6px; background:var(--panel-bg); border:1px solid var(--dim);
+    overflow-x:auto; flex-shrink:0;
+  }
+  .mob-anim-chip {
+    font-size:9px; white-space:nowrap; flex-shrink:0;
+    border:1px solid var(--dim); padding:1px 5px;
+    font-family:'Share Tech Mono',monospace;
+  }
+  .mob-chip-t0{color:var(--dim-green);border-color:var(--dim)}
+  .mob-chip-t1{color:#66ee00;border-color:#66ee00}
+  .mob-chip-t2{color:var(--amber);border-color:var(--amber)}
+  .mob-chip-t3{color:#ff6600;border-color:#ff6600}
+  .mob-chip-t4{color:var(--red);border-color:var(--red);animation:pulse .5s infinite}
+
+  /* big button pad */
+  #mob-btn-grid {
+    display:grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap:3px;
+  }
+  .mob-btn {
+    background:#000; border:2px solid var(--dim-green); color:var(--green);
+    font-family:'Share Tech Mono',monospace; font-size:11px;
+    padding:0 4px; cursor:pointer; text-align:center;
+    transition:background .08s; white-space:nowrap;
+    height:52px; display:flex; align-items:center; justify-content:center;
+    border-radius:3px; flex-direction:column; gap:1px; line-height:1.2;
+    -webkit-user-select:none; user-select:none;
+  }
+  .mob-btn:active,.mob-btn.active { background:var(--dark-green); color:#fff; box-shadow:0 0 8px var(--green); }
+  .mob-btn.danger { border-color:var(--red); color:var(--red); }
+  .mob-btn.danger:active,.mob-btn.danger.active { background:#200000; box-shadow:0 0 8px var(--red); }
+  .mob-btn.warn { border-color:var(--amber); color:var(--amber); }
+  .mob-btn.warn:active,.mob-btn.warn.active { background:#150d00; box-shadow:0 0 8px var(--amber); }
+  .mob-btn .key-hint { font-size:8px; opacity:0.5; }
+
+  /* look buttons span across look row */
+  #mob-look-row { display:flex; gap:3px; }
+  .mob-look-btn {
+    flex:1; background:#000; border:1px solid var(--dim); color:var(--dim-green);
+    font-family:'Share Tech Mono',monospace; font-size:11px;
+    height:38px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; border-radius:3px; transition:all .08s;
+    -webkit-user-select:none; user-select:none;
+  }
+  .mob-look-btn:active,.mob-look-btn.active { background:var(--dark-green); color:var(--green); border-color:var(--green); box-shadow:0 0 6px var(--green); }
+
+  /* cam sidebar on mobile becomes a horizontal strip */
+  #cam-sidebar { width:100%; border-left:none; border-top:1px solid var(--dim); flex-direction:row; overflow-x:auto; overflow-y:hidden; padding:4px; gap:4px; max-height:40px; flex-shrink:0; }
+  #cam-feed-area { flex-direction:column; }
+  #cam-sidebar-label { display:none; }
+  .cam-btn { min-height:28px; min-width:70px; font-size:8px; }
+}
+
+/* ═══════════════════════════════════════════
+   OVERLAYS
+════════════════════════════════════════════ */
+#overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,0.94);
+  display:flex; align-items:center; justify-content:center;
+  z-index:500; flex-direction:column; gap:12px; padding:16px;
+}
+#overlay.hidden{display:none}
+#overlay-art { font-family:'Share Tech Mono',monospace; font-size:clamp(9px,1.5vw,11px); line-height:1.2; white-space:pre; color:var(--green); text-shadow:0 0 6px var(--green); text-align:center; }
+#overlay-art.red{color:var(--red);text-shadow:0 0 10px var(--red);animation:redFlicker .12s infinite}
+#overlay-title { font-family:'VT323',monospace; font-size:clamp(34px,8vw,52px); letter-spacing:4px; text-align:center; text-shadow:0 0 20px currentColor; line-height:1.1; }
+#overlay-sub { font-family:'VT323',monospace; font-size:clamp(16px,4vw,22px); color:var(--dim-green); text-align:center; letter-spacing:2px; }
+#overlay-stats { font-size:clamp(10px,2vw,11px); color:var(--dim-green); text-align:center; line-height:2; max-width:420px; }
+#overlay-btn {
+  background:#000; border:1px solid var(--green); color:var(--green);
+  font-family:'VT323',monospace; font-size:clamp(22px,5vw,28px); padding:10px 40px;
+  cursor:pointer; letter-spacing:4px; text-shadow:0 0 8px var(--green); box-shadow:0 0 12px var(--green);
+  transition:all .2s; border-radius:2px; touch-action:manipulation;
+}
+#overlay-btn:hover,.overlay-btn:active{background:var(--dark-green);color:#fff;box-shadow:0 0 22px var(--green)}
+
+#jumpscare {
+  position:fixed; inset:0; background:#050000;
+  display:flex; align-items:center; justify-content:center;
+  z-index:600; opacity:0; pointer-events:none;
+}
+#jumpscare.active{opacity:1;pointer-events:all;animation:jsAnim .9s forwards}
+@keyframes jsAnim{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
+#jumpscare-art{
+  font-family:'Share Tech Mono',monospace; font-size:clamp(10px,2.5vw,13px);
+  line-height:1.1; white-space:pre; color:var(--red); text-align:center;
+  text-shadow:0 0 20px var(--red); animation:jsBounce .09s infinite;
+}
+@keyframes jsBounce{0%,100%{transform:scale(1) rotate(-1deg)}50%{transform:scale(1.06) rotate(1deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+@keyframes redFlicker{0%,100%{opacity:1}50%{opacity:0.7}}
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+
+  <div id="header">
+    <div id="night-display">NIGHT <span id="night-num">1</span></div>
+    <div id="title">FIVE NIGHTS AT THE TERMINAL</div>
+    <div id="time-display">12:00 AM</div>
+  </div>
+
+  <div id="main-area">
+
+    <!-- FIRST PERSON -->
+    <div id="fp-panel">
+      <div id="fp-label">
+        <span id="fp-view-label">[ LOOKING FORWARD ]</span>
+        <span id="fp-alert" style="color:var(--red)"></span>
+      </div>
+      <div id="fp-scene">
+        <pre id="fp-art"></pre>
+        <div id="light-flash"></div>
+        <div id="powerout-msg">POWER OUT<br>SYSTEMS OFFLINE<br>...<br>THEY'RE COMING</div>
+        <div id="cam-tablet">
+          <div id="cam-tablet-header">
+            <span>▣ SECURITY CAM :: <span id="cam-name">CAM1</span></span>
+            <span id="cam-motion-tag" style="color:var(--red)"></span>
+          </div>
+          <div id="cam-feed-area">
+            <div id="cam-feed">
+              <div id="cam-feed-content"></div>
+              <div id="cam-static"></div>
+            </div>
+            <div id="cam-sidebar">
+              <div id="cam-sidebar-label">CAMS</div>
+              <div id="cam-btn-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DESKTOP RIGHT PANEL -->
+    <div id="right-panel">
+      <div id="power-panel">
+        <div id="power-label">POWER REMAINING</div>
+        <div id="power-bar-outer"><div id="power-bar-inner" style="width:100%"></div></div>
+        <div id="power-pct" style="color:var(--green)">100%</div>
+        <div id="power-drain-info">DRAIN: <span id="drain-rate">0.0</span>%/s</div>
+      </div>
+      <div id="controls-panel">
+        <div id="controls-label">[ CONTROLS ]</div>
+        <div class="ctrl-row">
+          <button class="ctrl-btn danger" id="btn-ldoor" onclick="G.toggleDoor('left')">◄ L.DOOR<br><span style="font-size:9px;opacity:.6">[A]</span></button>
+          <button class="ctrl-btn danger" id="btn-rdoor" onclick="G.toggleDoor('right')">R.DOOR ►<br><span style="font-size:9px;opacity:.6">[D]</span></button>
+        </div>
+        <div class="ctrl-row">
+          <button class="ctrl-btn warn" id="btn-light" onclick="G.toggleLight()">☀ LIGHT<br><span style="font-size:9px;opacity:.6">[F]</span></button>
+          <button class="ctrl-btn" id="btn-cams" onclick="G.toggleCams()">▣ CAMS<br><span style="font-size:9px;opacity:.6">[C]</span></button>
+        </div>
+        <div id="look-row">
+          <button class="look-btn" id="look-left"  onclick="G.setLook('left')">◄ [Q]</button>
+          <button class="look-btn active" id="look-fwd" onclick="G.setLook('forward')">[W] FWD</button>
+          <button class="look-btn" id="look-right" onclick="G.setLook('right')">[E] ►</button>
+        </div>
+        <div class="ctrl-hint">LIGHT + look = see at door<br>Keep FOXY's cam watched</div>
+      </div>
+      <div id="anim-panel">
+        <div id="anim-label">[ ENTITY TRACKER ]</div>
+        <div id="anim-list"></div>
+      </div>
+      <div id="log-panel">
+        <div id="log-label">[ SECURITY LOG ]</div>
+        <div id="log-entries"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE HUD (only shown on small screens) -->
+  <div id="mobile-hud">
+    <div id="mob-power-row">
+      <span id="mob-power-label">PWR</span>
+      <div id="mob-power-bar-outer"><div id="mob-power-bar-inner" style="width:100%"></div></div>
+      <span id="mob-power-pct" style="color:var(--green)">100%</span>
+    </div>
+    <div id="mob-anim-row"></div>
+    <div id="mob-look-row">
+      <button class="mob-look-btn" id="mob-look-left"  onclick="G.setLook('left')">◄ LEFT</button>
+      <button class="mob-look-btn active" id="mob-look-fwd" onclick="G.setLook('forward')">FORWARD</button>
+      <button class="mob-look-btn" id="mob-look-right" onclick="G.setLook('right')">RIGHT ►</button>
+    </div>
+    <div id="mob-btn-grid">
+      <button class="mob-btn danger" id="mob-btn-ldoor" onclick="G.toggleDoor('left')">
+        ◄ L.DOOR<div class="key-hint">tap to toggle</div>
+      </button>
+      <button class="mob-btn warn" id="mob-btn-light" onclick="G.toggleLight()">
+        ☀ LIGHT<div class="key-hint">tap to toggle</div>
+      </button>
+      <button class="mob-btn danger" id="mob-btn-rdoor" onclick="G.toggleDoor('right')">
+        R.DOOR ►<div class="key-hint">tap to toggle</div>
+      </button>
+      <button class="mob-btn" id="mob-btn-cams" onclick="G.toggleCams()" style="grid-column:1/-1">
+        ▣ RAISE CAMERAS [tap to open/close]
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- OVERLAY -->
+<div id="overlay">
+  <div id="overlay-art"></div>
+  <div id="overlay-title" style="color:var(--green)">FIVE NIGHTS<br>AT THE TERMINAL</div>
+  <div id="overlay-sub">FIRST-PERSON ASCII ROGUELIKE</div>
+  <div id="overlay-stats"></div>
+  <button id="overlay-btn" onclick="G.startNight()">[ BEGIN SHIFT ]</button>
+</div>
+
+<div id="jumpscare"><div id="jumpscare-art"></div></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  FIVE NIGHTS AT THE TERMINAL  —  v3  (drain fix + SFX + mobile)
+// ══════════════════════════════════════════════════════════════
+
+// ── WEB AUDIO BITCHIP SFX ────────────────────────────────────
+
+const SFX = (() => {
+  let ctx = null;
+
+  function getCtx() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  // Generic oscillator burst
+  function beep({ freq=440, freq2=null, type='square', duration=0.08, vol=0.18, decay=0.06 }) {
+    try {
+      const c = getCtx();
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.connect(gain); gain.connect(c.destination);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, c.currentTime);
+      if (freq2) osc.frequency.linearRampToValueAtTime(freq2, c.currentTime + duration);
+      gain.gain.setValueAtTime(vol, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration + decay);
+      osc.start(c.currentTime);
+      osc.stop(c.currentTime + duration + decay + 0.01);
+    } catch(e) {}
+  }
+
+  function noise({ duration=0.05, vol=0.15, freq=800, q=1 }) {
+    try {
+      const c = getCtx();
+      const bufLen = c.sampleRate * duration;
+      const buf = c.createBuffer(1, bufLen, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i=0;i<bufLen;i++) d[i] = (Math.random()*2-1);
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const filt = c.createBiquadFilter();
+      filt.type = 'bandpass'; filt.frequency.value = freq; filt.Q.value = q;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(vol, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+      src.connect(filt); filt.connect(gain); gain.connect(c.destination);
+      src.start(); src.stop(c.currentTime + duration + 0.01);
+    } catch(e) {}
+  }
+
+  return {
+    // Door close — heavy thud + click
+    doorClose() {
+      beep({ freq:120, freq2:60, type:'sawtooth', duration:0.07, vol:0.25, decay:0.12 });
+      noise({ duration:0.04, vol:0.2, freq:300, q:0.5 });
+    },
+    // Door open — lighter whoosh
+    doorOpen() {
+      beep({ freq:80, freq2:200, type:'triangle', duration:0.08, vol:0.15, decay:0.05 });
+    },
+    // Light click
+    lightOn() {
+      beep({ freq:1800, freq2:2400, type:'square', duration:0.03, vol:0.12, decay:0.02 });
+      beep({ freq:900,  freq2:1200, type:'square', duration:0.02, vol:0.08, decay:0.02 });
+    },
+    lightOff() {
+      beep({ freq:1200, freq2:400, type:'square', duration:0.04, vol:0.1, decay:0.03 });
+    },
+    // Camera raise/lower — mechanical whirr
+    camUp() {
+      beep({ freq:200, freq2:600, type:'sawtooth', duration:0.12, vol:0.13, decay:0.04 });
+      beep({ freq:400, freq2:800, type:'square',   duration:0.08, vol:0.08, decay:0.02 });
+    },
+    camDown() {
+      beep({ freq:600, freq2:180, type:'sawtooth', duration:0.12, vol:0.13, decay:0.04 });
+    },
+    // Camera switch — quick blip
+    camSwitch() {
+      beep({ freq:800, freq2:1000, type:'square', duration:0.03, vol:0.1, decay:0.02 });
+    },
+    // Animatronic at door — deep thud
+    thud() {
+      beep({ freq:55, freq2:40, type:'sawtooth', duration:0.12, vol:0.3, decay:0.2 });
+      noise({ duration:0.1, vol:0.18, freq:200, q:0.3 });
+    },
+    // Alert beep
+    alert() {
+      beep({ freq:1200, type:'square', duration:0.06, vol:0.18, decay:0.02 });
+      setTimeout(() => beep({ freq:1400, type:'square', duration:0.06, vol:0.18, decay:0.02 }), 100);
+    },
+    // 6AM win chime — ascending 3-note
+    win() {
+      const notes = [523, 659, 784];
+      notes.forEach((f,i) => setTimeout(() =>
+        beep({ freq:f, type:'triangle', duration:0.25, vol:0.22, decay:0.3 }), i*180));
+    },
+    // Power low warning
+    powerLow() {
+      beep({ freq:220, type:'square', duration:0.05, vol:0.15, decay:0.04 });
+      setTimeout(() => beep({ freq:180, type:'square', duration:0.05, vol:0.15, decay:0.04 }), 120);
+    },
+    // Power out — descending
+    powerOut() {
+      [400,300,200,100].forEach((f,i) => setTimeout(() =>
+        beep({ freq:f, type:'sawtooth', duration:0.15, vol:0.25, decay:0.1 }), i*120));
+    },
+    // Jumpscare — harsh burst
+    jumpscare() {
+      [80,160,320,640,1280].forEach((f,i) => setTimeout(() =>
+        beep({ freq:f, type:'sawtooth', duration:0.1, vol:0.3, decay:0.05 }), i*40));
+      noise({ duration:0.5, vol:0.35, freq:2000, q:0.2 });
+    },
+    // Foxy sprint warning
+    foxyRun() {
+      [200,300,400,500,600].forEach((f,i) => setTimeout(() =>
+        beep({ freq:f, type:'square', duration:0.06, vol:0.2, decay:0.03 }), i*60));
+    },
+    // Hour chime
+    hourChime() {
+      beep({ freq:440, type:'triangle', duration:0.15, vol:0.15, decay:0.2 });
+    },
+    // Look pan — soft swoosh
+    look() {
+      beep({ freq:300, freq2:350, type:'triangle', duration:0.04, vol:0.07, decay:0.02 });
+    },
+    // Animatronic move
+    animMove() {
+      noise({ duration:0.06, vol:0.08, freq:600, q:2 });
+    },
+  };
+})();
+
+// ── FIRST-PERSON ART ─────────────────────────────────────────
+
+const FP = {
+  forward: {
+    base:
+`                   ___________________
+                  |                   |
+  ______________  |   MONITOR ALPHA   |  ______________
+ |              |_|___________________|_|              |
+ |  LEFT DOOR   |                       |  RIGHT DOOR  |
+ |              |   _______________     |              |
+ |  [ CLOSED ]  |  | FAZBEAR CORP  |   |  [ CLOSED ]  |
+ |              |  | CAM|DR|PWR|!! |   |              |
+ |  [ BUTTON ]  |  |_______________|   |  [ BUTTON ]  |
+ |              |               [ ] o  |              |
+ |______________|    D E S K          |______________|
+ |//////////////|  _________________  |//////////////|
+ |// WALL L ////| |_________________| |// WALL R ////|
+ |//////////////|   SECURITY CONSOLE  |//////////////|
+/===============|_____________________|===============\\
+  FLOOR                                        FLOOR`,
+    withPhone:
+`                   ___________________
+                  |                   |
+  ______________  |   MONITOR ALPHA   |  ______________
+ |              |_|___________________|_|              |
+ |  LEFT DOOR   |                       |  RIGHT DOOR  |
+ |              |   _______________     |              |
+ |  [ CLOSED ]  |  | FAZBEAR CORP  |   |  [ CLOSED ]  |
+ |              |  | CAM|DR|PWR|[!]|   |              |
+ |  [ BUTTON ]  |  |_______________|   |  [ BUTTON ]  |
+ |              |   RING... RING...    |              |
+ |______________|    DESK    [PHONE]   |______________|
+ |//////////////|  _________________  |//////////////|
+ |// WALL L ////| |_________________| |// WALL R ////|
+ |//////////////|   SECURITY CONSOLE  |//////////////|
+/===============|_____________________|===============\\
+  FLOOR           PHONE RINGING               FLOOR`,
+  },
+  left: {
+    openEmpty:
+`  __________________________________________
+ | [ LOOKING LEFT ]  LEFT HALLWAY            |
+ |                                           |
+ |  |  |                                     |
+ |  |  |      . . . .    ( corridor )        |
+ |  |  |                                     |
+ |  |  |  . . . . . . . . . . . . . .        |
+ |  |  |                                     |
+ |  |  |  [ nothing there ]   [ BUTTON ]     |
+ |==|==|===================================   |
+ |  LEFT DOOR — OPEN — [F] light to check    |
+ |___________________________________________|
+ |//// WALL //////////  FLOOR  /////////////|`,
+    openAnim:
+`  __________________________________________
+ | [ LOOKING LEFT ]  LEFT HALLWAY            |
+ |                                           |
+ |  |  |       /\\                           |
+ |  |  |      (oo)    < IT IS HERE >         |
+ |  |  |       ||                            |
+ |  |  |       /\\       S T A R I N G       |
+ |  |  |      /  \\        A T   Y O U       |
+ |  |  |               [ BUTTON ]            |
+ |==|==|===================================   |
+ |  LEFT DOOR OPEN — CLOSE IT NOW [A]         |
+ |___________________________________________|
+ |//// WALL //////////  FLOOR  /////////////|`,
+    closed:
+`  __________________________________________
+ | [ LOOKING LEFT ]  LEFT HALLWAY            |
+ |                                           |
+ | |=====================================|  |
+ | |#####  [ L E F T   D O O R ]  ######|  |
+ | |#####                           #####|  |
+ | |#####   [ D O O R  S E A L E D ]    |  |
+ | |#####                           #####|  |
+ | |#####################################|  |
+ | |=====================================|  |
+ |  SECURED — [A] to open                    |
+ |___________________________________________|
+ |//// WALL //////////  FLOOR  /////////////|`,
+    closedAnim:
+`  __________________________________________
+ | [ LOOKING LEFT ]  LEFT HALLWAY            |
+ |                                           |
+ | |=====================================|  |
+ | |#####  [ L E F T   D O O R ]  ######|  |
+ | |##### * T H U D * * T H U D *  #####|  |
+ | |#####  SOMETHING IS OUT THERE   ####|  |
+ | |##### * T H U D * * T H U D *  #####|  |
+ | |#####################################|  |
+ | |=====================================|  |
+ |  HOLD THE DOOR — DO NOT OPEN [A]          |
+ |___________________________________________|
+ |//// WALL //////////  FLOOR  /////////////|`,
+    dark:
+`  __________________________________________
+ | [ LOOKING LEFT ]  LEFT HALLWAY            |
+ |                                           |
+ |  |  |                          .          |
+ |  |  |     .         .                     |
+ |  |  |                   .                 |
+ |  |  |        .                   .        |
+ |  |  |                  .                  |
+ |  |  | [ LIGHTS OFF ]    [ BUTTON ]        |
+ |==|==|===================================   |
+ |  OPEN DOOR — [F] to illuminate hall       |
+ |___________________________________________|
+ |//// WALL //////////  FLOOR  /////////////|`,
+  },
+  right: {
+    openEmpty:
+`  __________________________________________
+ | [ LOOKING RIGHT ]  RIGHT HALLWAY          |
+ |                                           |
+ |                                    |  |   |
+ |       ( corridor )  . . . .        |  |   |
+ |                                    |  |   |
+ |   . . . . . . . . . . . . . .      |  |   |
+ |                                    |  |   |
+ |  [ BUTTON ]  [ nothing there ]     |  |   |
+ |   ===================================|==  |
+ |   RIGHT DOOR — OPEN — [F] to check        |
+ |___________________________________________|
+ |/////////// FLOOR  //////////  WALL ///////|`,
+    openAnim:
+`  __________________________________________
+ | [ LOOKING RIGHT ]  RIGHT HALLWAY     /\\  |
+ |                                     (oo) |
+ |       < IT IS HERE >                 ||  |
+ |                                      /\\  |
+ |         S T A R I N G               /  \ |
+ |           A T   Y O U                    |
+ |  [ BUTTON ]                         |  | |
+ |                                     |  | |
+ |   ===================================|==  |
+ |   RIGHT DOOR OPEN — CLOSE IT [D]          |
+ |___________________________________________|
+ |/////////// FLOOR  //////////  WALL ///////|`,
+    closed:
+`  __________________________________________
+ | [ LOOKING RIGHT ]  RIGHT HALLWAY          |
+ |                                           |
+ | |=====================================|  |
+ | |####  [ R I G H T   D O O R ]  #####|  |
+ | |####                            #####|  |
+ | |####   [ D O O R  S E A L E D ]     |  |
+ | |####                            #####|  |
+ | |#####################################|  |
+ | |=====================================|  |
+ |  SECURED — [D] to open                    |
+ |___________________________________________|
+ |/////////// FLOOR  //////////  WALL ///////|`,
+    closedAnim:
+`  __________________________________________
+ | [ LOOKING RIGHT ]  RIGHT HALLWAY          |
+ |                                           |
+ | |=====================================|  |
+ | |####  [ R I G H T   D O O R ]  #####|  |
+ | |#### * T H U D * * T H U D *   #####|  |
+ | |####  SOMETHING IS OUT THERE    ####|  |
+ | |#### * T H U D * * T H U D *   #####|  |
+ | |#####################################|  |
+ | |=====================================|  |
+ |  HOLD THE DOOR — DO NOT OPEN [D]          |
+ |___________________________________________|
+ |/////////// FLOOR  //////////  WALL ///////|`,
+    dark:
+`  __________________________________________
+ | [ LOOKING RIGHT ]  RIGHT HALLWAY          |
+ |                                  .        |
+ |                 .           .     |  |    |
+ |       .                           |  |    |
+ |              .        .           |  |    |
+ |  .                         .      |  |    |
+ |             .                     |  |    |
+ | [ BUTTON ]   [ LIGHTS OFF ]       |  |    |
+ |   ===================================|==  |
+ |   OPEN DOOR — [F] to illuminate hall      |
+ |___________________________________________|
+ |/////////// FLOOR  //////////  WALL ///////|`,
+  },
+};
+
+const CAM_ART = {
+  stage:
+`+----------------------------------------------+
+|  [ CAM 1 — SHOW STAGE ]                      |
+|                                              |
+|      /\\       /\\       /\\                   |
+|     (  )     (  )     (  )       O           |
+|      ||       ||       ||       /|\\          |
+|     _||_     _||_     _||_      / \\          |
+|   [FREDDY] [BONNIE] [CHICA]    FOXY?         |
+|   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  |
+|                                              |
+| MOTION: ---                 [SPOTLIGHTS ON]  |
++----------------------------------------------+`,
+  dining:
+`+----------------------------------------------+
+|  [ CAM 2 — DINING AREA ]                     |
+|    ___      ___      ___      ___             |
+|   |___|    |___|    |___|    |___|            |
+|     H        H        H        H             |
+|    [T]      [T]      [T]      [T]            |
+|   _______________________________________     |
+|  |  ** BIRTHDAY PARTY ZONE RESERVED **  |    |
+|   ---------------------------------------     |
+|                                              |
+| MOTION: ---                                  |
++----------------------------------------------+`,
+  parts:
+`+----------------------------------------------+
+|  [ CAM 3 — PARTS & SERVICE ]                 |
+|   _________________________________           |
+|  | HEAD   | BODY  | ARMS  | LEGS  |          |
+|  | (o_o)  |  /|\\ |  ===  |  ||| |          |
+|  |________|_______|_______|_______|          |
+|                                              |
+|  SPARE PARTS BIN:                            |
+|  [######################################]    |
+|  !! KEEP FOXY IN FRAME — DO NOT NEGLECT !!   |
+| MOTION: ---                                  |
++----------------------------------------------+`,
+  storage:
+`+----------------------------------------------+
+|  [ CAM 4 — STORAGE ROOM ]                    |
+|    []  []  []  []  []  []  []  []            |
+|    []  []  []  []  []  []  []  []            |
+|    []  []  []  []  []  []  []  []            |
+|    |||||||||||||||||||||||||||||||||          |
+|    SHELVING UNITS A-7 THROUGH A-14           |
+|                                              |
+|    WARNING: OVERHEAD LIGHT INOPERATIVE       |
+| MOTION: ---                                  |
++----------------------------------------------+`,
+  hallL:
+`+----------------------------------------------+
+|  [ CAM 5 — LEFT HALLWAY ]                    |
+|   |                                   |       |
+|   |                                   |       |
+|   |            . . . . .              |       |
+|   |                                   |       |
+|   |                  . .              |       |
+|   |                                   |       |
+|   |___________________________________|       |
+|                                              |
+| MOTION: ---                                  |
++----------------------------------------------+`,
+  hallR:
+`+----------------------------------------------+
+|  [ CAM 6 — RIGHT HALLWAY ]                   |
+|           |                                  ||
+|           |                                  ||
+|           |      . . . . .                   ||
+|           |                                  ||
+|           |            . .                   ||
+|           |                                  ||
+|           |__________________________________|
+|                                              |
+| MOTION: ---                                  |
++----------------------------------------------+`,
+  officeL:
+`+----------------------------------------------+
+|  [ CAM 7 — LEFT DOOR EXTERIOR ]              |
+|   |                                          |
+|   |        [ CORRIDOR CLEAR ]                |
+|   |                                          |
+|   |            .     .     .                 |
+|   |                                          |
+|   |        . . . nothing here . . .          |
+|   +------------------------------------------+
+|                                              |
+| MOTION: ---                                  |
++----------------------------------------------+`,
+  officeR:
+`+----------------------------------------------+
+|  [ CAM 8 — RIGHT DOOR EXTERIOR ]             |
+|                                          |   |
+|        [ CORRIDOR CLEAR ]               |   |
+|                                          |   |
+|                .     .     .             |   |
+|                                          |   |
+|        . . . nothing here . . .          |   |
+|   +--------------------------------------+   |
+|                                              |
+| MOTION: ---                                  |
++----------------------------------------------+`,
+};
+
+const CAM_LABELS = {
+  stage:'CAM1·STAGE', dining:'CAM2·DINING', parts:'CAM3·PARTS',
+  storage:'CAM4·STORE', hallL:'CAM5·L-HALL', hallR:'CAM6·R-HALL',
+  officeL:'CAM7·L-DOOR', officeR:'CAM8·R-DOOR',
+};
+const ROOM_NAMES = {
+  stage:'SHOW STAGE', dining:'DINING AREA', parts:'PARTS+SVC',
+  storage:'STORAGE', hallL:'LEFT HALL', hallR:'RIGHT HALL',
+  officeL:'LEFT DOOR', officeR:'RIGHT DOOR',
+};
+
+const JUMPSCARES = [
+`
+     /\\ _ /\\
+    ( >O_O< )
+    (  | |  )
+     \\ ___ /
+    /| HAR! |\\
+   /  FREDDY  \\
+  YOUR SHIFT IS
+    OVER NOW
+`,`
+    _________
+   /  O   O  \\
+  |   =====   |
+   \\  _____ /
+    |       |
+   /|\\ BON /|\\
+  NIGHTY NIGHT
+    GUARD...
+`,`
+   /\\_____/\\
+  | >     < |
+  |  ARRRR  |
+  |  -----  |
+   \\_______/
+   TICK TOCK
+   IT'S FOXY
+   SURPRISE!!
+`,`
+     /\\_/\\
+    ( ^.^ )
+    ( LET )
+    ( 'S  )
+    ( EAT )
+   /|CHICA!|\\
+  DINNER TIME
+    GUARD!!
+`,];
+
+// ── GAME DATA ────────────────────────────────────────────────
+
+const HOURS = ['12:00 AM','1:00 AM','2:00 AM','3:00 AM','4:00 AM','5:00 AM','6:00 AM'];
+const NIGHT_DURATION = 390; // seconds for a full night
+
+const ANIM_DEFS = [
+  { id:'freddy', name:'FREDDY', symbol:'F', baseSpeed:0.13, path:['stage','dining','hallL','officeL'] },
+  { id:'bonnie', name:'BONNIE', symbol:'B', baseSpeed:0.20, path:['stage','hallL','officeL']          },
+  { id:'chica',  name:'CHICA',  symbol:'C', baseSpeed:0.19, path:['stage','dining','hallR','officeR'] },
+  { id:'foxy',   name:'FOXY',   symbol:'X', baseSpeed:0.27, path:['parts','hallL','officeL']          },
+];
+
+const MODIFIERS = [
+  { id:'normal',  name:'NORMAL SHIFT',  desc:'Standard night. No special modifiers.', fn:()=>{}                                               },
+  { id:'speed',   name:'SPEED BURST',   desc:'All entities move 35% faster.',          fn:s=>s.animatronics.forEach(a=>a.baseSpeed*=1.35)     },
+  { id:'powercut',name:'POWER CUT',     desc:'Power drains 60% faster tonight.',       fn:s=>s.powerDrainMult=1.60                            },
+  { id:'blind',   name:'CAM BLIND',     desc:'Heavy static on all camera feeds.',      fn:s=>s.camBlind=true                                  },
+  { id:'allwake', name:'ALL ACTIVE',    desc:'All animatronics start active.',          fn:s=>s.animatronics.forEach(a=>a.active=true)         },
+  { id:'nodoor',  name:'BROKEN DOOR',   desc:'One door is jammed open all night.',     fn:s=>{s.brokenDoor=Math.random()<.5?'left':'right'}    },
+];
+
+// ══════════════════════════════════════════════════════════════
+const G = (() => {
+  let state = null;
+  let tickInterval = null;
+  let logEntries = [];
+  let lastHour = -1;
+  let lastPowerLowWarn = 100;
+
+  // ── STATE ──────────────────────────────────────────────────
+
+  function initState(night) {
+    return {
+      night,
+      power: 100,
+      time: 0,
+      hour: 0,
+      alive: true,
+      won: false,
+      look: 'forward',
+      camOpen: false,
+      selectedCam: 'stage',
+      doorLeft: false,
+      doorRight: false,
+      lightOn: false,
+      // ── DRAIN IS IN %/SECOND — divided by 60 per frame ──
+      // Base: ~0.5%/s → 100% lasts 200s. Night duration ~390s with careful management.
+      powerDrainMult: 1,
+      powerOut: false,
+      camBlind: false,
+      brokenDoor: null,
+      animatronics: ANIM_DEFS.map(a=>({ ...a, currentRoom:a.path[0], threat:0, active:false })),
+      modifier: pickMod(night),
+    };
+  }
+
+  function pickMod(night) {
+    if (night===1) return MODIFIERS[0];
+    const pool = night<3 ? MODIFIERS.slice(0,4) : MODIFIERS;
+    return pool[Math.random()*pool.length|0];
+  }
+
+  // ── POWER DRAIN (returns %/second) ────────────────────────
+  // Everything here is per-SECOND. The tick divides by 60.
+  function drainPerSec() {
+    const s = state;
+    let d = 0.50 + s.night * 0.06;   // base: 0.56%/s night1 → 0.80%/s night5
+    d *= s.powerDrainMult;             // modifier multiplier
+    if (s.doorLeft)  d += 0.40;        // each door: +0.4%/s
+    if (s.doorRight) d += 0.40;
+    if (s.lightOn)   d += 0.55;        // light is expensive
+    if (s.camOpen)   d += 0.25;        // cameras cost a bit
+    return d;
+    // Night 1 idle (no doors/cams):  0.56%/s → ~178s to drain = plenty of time
+    // Both doors + cams + light:     0.56+0.4+0.4+0.55+0.25 = 2.16%/s → ~46s (punishing)
+  }
+
+  // ── RENDER: FP ────────────────────────────────────────────
+
+  function renderFP() {
+    const s = state;
+    const artEl   = document.getElementById('fp-art');
+    const labelEl = document.getElementById('fp-view-label');
+    const alertEl = document.getElementById('fp-alert');
+
+    if (s.powerOut) {
+      document.getElementById('powerout-msg').classList.add('on');
+      artEl.textContent=''; labelEl.textContent='[ POWER OUT ]';
+      alertEl.textContent='!! ALL SYSTEMS OFFLINE !!'; return;
+    }
+    document.getElementById('powerout-msg').classList.remove('on');
+
+    const atL = s.animatronics.some(a=>a.currentRoom==='officeL'&&a.active);
+    const atR = s.animatronics.some(a=>a.currentRoom==='officeR'&&a.active);
+    let scene='', alertTxt='', labelTxt='', danger=false;
+
+    if (s.look==='forward') {
+      labelTxt='[ LOOKING FORWARD — YOUR OFFICE ]';
+      const blink = s.night===1&&s.hour===0&&(Date.now()/900|0)%2===0;
+      scene = blink ? FP.forward.withPhone : FP.forward.base;
+    } else if (s.look==='left') {
+      labelTxt='[ LOOKING LEFT — LEFT DOOR ]';
+      if (s.doorLeft) {
+        scene = atL ? FP.left.closedAnim : FP.left.closed;
+        if (atL) { alertTxt='!! ENTITY AT LEFT DOOR — HOLDING !!'; danger=true; }
+      } else if (s.lightOn) {
+        scene = atL ? FP.left.openAnim : FP.left.openEmpty;
+        if (atL) { alertTxt='!! ENTITY AT LEFT — CLOSE DOOR NOW !!'; danger=true; }
+      } else {
+        scene = FP.left.dark;
+      }
+    } else {
+      labelTxt='[ LOOKING RIGHT — RIGHT DOOR ]';
+      if (s.doorRight) {
+        scene = atR ? FP.right.closedAnim : FP.right.closed;
+        if (atR) { alertTxt='!! ENTITY AT RIGHT DOOR — HOLDING !!'; danger=true; }
+      } else if (s.lightOn) {
+        scene = atR ? FP.right.openAnim : FP.right.openEmpty;
+        if (atR) { alertTxt='!! ENTITY AT RIGHT — CLOSE DOOR NOW !!'; danger=true; }
+      } else {
+        scene = FP.right.dark;
+      }
+    }
+
+    artEl.textContent=scene; labelEl.textContent=labelTxt; alertEl.textContent=alertTxt;
+    artEl.style.color      = danger ? 'var(--red)'  : 'var(--green)';
+    artEl.style.textShadow = danger ? '0 0 8px rgba(255,30,30,.6)' : '0 0 4px rgba(0,255,65,.25)';
+  }
+
+  // ── RENDER: CAMERA ────────────────────────────────────────
+
+  function renderCam() {
+    const s = state;
+    document.getElementById('cam-tablet').className = s.camOpen ? 'open' : '';
+    if (!s.camOpen) return;
+
+    const isStatic = s.camBlind && Math.random()<0.35;
+    const staticEl = document.getElementById('cam-static');
+    staticEl.style.opacity = isStatic ? '0.9' : '0';
+    if (isStatic) staticEl.textContent = genStatic();
+
+    let art = CAM_ART[s.selectedCam] || CAM_ART.stage;
+    const animHere = s.animatronics.filter(a=>a.currentRoom===s.selectedCam&&a.active);
+    const hasAnim = animHere.length>0;
+    art = art.replace('MOTION: ---', hasAnim ? 'MOTION: !!!!' : 'MOTION: ---');
+    animHere.forEach(a => {
+      const tag = a.id==='freddy'?'[FREDDY]':a.id==='bonnie'?'[BONNIE]':a.id==='chica'?'[CHICA]':'FOXY?';
+      art = art.replace(tag, `[>>${a.symbol}<<]`);
+    });
+
+    document.getElementById('cam-feed-content').textContent = art;
+    document.getElementById('cam-name').textContent = CAM_LABELS[s.selectedCam];
+    const isDoor = s.selectedCam==='officeL'||s.selectedCam==='officeR';
+    document.getElementById('cam-motion-tag').textContent = hasAnim ? (isDoor?'[ !! AT DOOR !! ]':'[ MOTION ]') : '';
+
+    document.getElementById('cam-btn-list').innerHTML = Object.keys(CAM_LABELS).map(id => {
+      const ha = s.animatronics.some(a=>a.currentRoom===id&&a.active);
+      const isDr = id==='officeL'||id==='officeR';
+      let cls='cam-btn';
+      if (id===s.selectedCam) cls+=' selected';
+      else if (ha&&isDr) cls+=' atdoor';
+      else if (ha) cls+=' motion';
+      return `<button class="${cls}" onclick="G.selectCam('${id}')">${CAM_LABELS[id]}</button>`;
+    }).join('');
+  }
+
+  function genStatic() {
+    const c='░▒▓█▄▀■□●○'; let s='';
+    for (let r=0;r<14;r++){for(let i=0;i<47;i++)s+=c[Math.random()*c.length|0];s+='\n';}
+    return s;
+  }
+
+  // ── RENDER: POWER ─────────────────────────────────────────
+
+  function renderPower() {
+    const s = state;
+    const pct = Math.max(0, Math.round(s.power));
+    const col = pct>50?'var(--green)':pct>20?'var(--amber)':'var(--red)';
+
+    // desktop
+    const bar = document.getElementById('power-bar-inner');
+    if (bar) { bar.style.width=pct+'%'; bar.style.background=col; bar.style.boxShadow=`0 0 5px ${col}`; }
+    const pctEl = document.getElementById('power-pct');
+    if (pctEl) { pctEl.textContent=pct+'%'; pctEl.style.color=col; }
+    const drEl = document.getElementById('drain-rate');
+    if (drEl) drEl.textContent = drainPerSec().toFixed(2);
+
+    // mobile
+    const mbar = document.getElementById('mob-power-bar-inner');
+    if (mbar) { mbar.style.width=pct+'%'; mbar.style.background=col; mbar.style.boxShadow=`0 0 4px ${col}`; }
+    const mpct = document.getElementById('mob-power-pct');
+    if (mpct) { mpct.textContent=pct+'%'; mpct.style.color=col; }
+  }
+
+  // ── RENDER: ANIMATRONICS ──────────────────────────────────
+
+  function renderAnimatronics() {
+    const s = state;
+    const rows = s.animatronics.map(a => {
+      const t = Math.min(4,Math.floor(a.threat));
+      const bar = '▓'.repeat(t)+'░'.repeat(4-t);
+      const loc = a.active ? (ROOM_NAMES[a.currentRoom]||a.currentRoom) : 'DORMANT';
+      return { a, t, bar, loc };
+    });
+
+    // desktop
+    const animList = document.getElementById('anim-list');
+    if (animList) animList.innerHTML = rows.map(({a,t,bar,loc})=>`
+      <div class="anim-row">
+        <span class="anim-name">[${a.symbol}]${a.name}</span>
+        <span class="t${t}">${bar}</span>
+        <span class="anim-loc">${loc}</span>
+      </div>`).join('');
+
+    // mobile chips
+    const mobRow = document.getElementById('mob-anim-row');
+    if (mobRow) mobRow.innerHTML = rows.map(({a,t,loc})=>
+      `<div class="mob-anim-chip mob-chip-t${t}">[${a.symbol}] ${loc}</div>`).join('');
+  }
+
+  // ── RENDER: BUTTONS ───────────────────────────────────────
+
+  function renderButtons() {
+    const s = state;
+    const toggle = (id, on) => { const el=document.getElementById(id); if(el) el.classList.toggle('active',on); };
+    toggle('btn-ldoor', s.doorLeft);   toggle('mob-btn-ldoor', s.doorLeft);
+    toggle('btn-rdoor', s.doorRight);  toggle('mob-btn-rdoor', s.doorRight);
+    toggle('btn-light', s.lightOn);    toggle('mob-btn-light', s.lightOn);
+    toggle('btn-cams',  s.camOpen);    toggle('mob-btn-cams',  s.camOpen);
+
+    // look buttons
+    ['left','forward','right'].forEach(d => {
+      const sfx = d==='forward'?'fwd':d;
+      const on = s.look===d && !s.camOpen;
+      toggle(`look-${sfx}`, on); toggle(`mob-look-${sfx}`, on);
+    });
+  }
+
+  function renderAll() {
+    renderFP(); renderCam(); renderPower(); renderAnimatronics(); renderButtons();
+    document.getElementById('time-display').textContent = HOURS[Math.min(6,state.hour)];
+    document.getElementById('night-num').textContent = state.night;
+  }
+
+  // ── LOG ───────────────────────────────────────────────────
+
+  function addLog(msg, type='dim') {
+    logEntries.unshift({msg,type});
+    if (logEntries.length>70) logEntries.pop();
+    const el=document.getElementById('log-entries');
+    if (el) el.innerHTML=logEntries.map(e=>`<div class="log-entry ${e.type}">${e.msg}</div>`).join('');
+  }
+
+  // ── ANIMATRONIC LOGIC ─────────────────────────────────────
+
+  function activateForNight(night) {
+    const s=state;
+    const n = night>=4?4:night>=3?3:night>=2?2:1;
+    for(let i=0;i<Math.min(n,s.animatronics.length);i++) s.animatronics[i].active=true;
+    if(night>=2){const f=s.animatronics.find(a=>a.id==='foxy');if(f)f.active=true;}
+  }
+
+  function moveAnimatronics() {
+    const s=state;
+    s.animatronics.forEach(a=>{
+      if(!a.active){
+        if(Math.random()<0.0007*s.night){a.active=true;addLog(`[!!] ${a.name} has become active!`,'warn');SFX.alert();}
+        return;
+      }
+      const chance = a.baseSpeed*(0.08+s.hour*0.016)*(1+a.threat*0.07);
+      if(Math.random()>chance) return;
+      const path=a.path, idx=path.indexOf(a.currentRoom);
+      if(idx===-1){a.currentRoom=path[0];return;}
+      if(idx<path.length-1){
+        a.currentRoom=path[idx+1]; a.threat=Math.min(4,a.threat+0.75);
+        SFX.animMove();
+        if(a.currentRoom==='officeL'||a.currentRoom==='officeR'){
+          addLog(`[!!!] ${a.name} IS AT THE ${a.currentRoom==='officeL'?'LEFT':'RIGHT'} DOOR!`,'danger');
+          SFX.thud();
+        } else {
+          addLog(`${a.name} → ${ROOM_NAMES[a.currentRoom]||a.currentRoom}`,'warn');
+        }
+      } else {
+        attemptEntry(a);
+      }
+    });
+  }
+
+  function attemptEntry(a) {
+    const s=state;
+    const side=a.currentRoom==='officeL'?'left':'right';
+    const closed=side==='left'?s.doorLeft:s.doorRight;
+    const jammed=s.brokenDoor===side;
+    if(closed&&!jammed){
+      const path=a.path, idx=path.indexOf(a.currentRoom);
+      if(idx>0){a.currentRoom=path[idx-1];a.threat=Math.max(0,a.threat-1);}
+      addLog(`${a.name} blocked by ${side.toUpperCase()} DOOR`,'info');
+      SFX.thud();
+    } else {
+      doJumpscare(a);
+    }
+  }
+
+  function doJumpscare(a) {
+    state.alive=false; clearInterval(tickInterval);
+    SFX.jumpscare();
+    document.getElementById('jumpscare-art').textContent=JUMPSCARES[Math.random()*JUMPSCARES.length|0];
+    const el=document.getElementById('jumpscare'); el.classList.add('active');
+    setTimeout(()=>{el.classList.remove('active');showDeathScreen(a);},1400);
+  }
+
+  // ── TICK ──────────────────────────────────────────────────
+
+  function tick() {
+    const s=state;
+    if(!s.alive) return;
+
+    // ── POWER DRAIN FIX ──
+    // drainPerSec() returns %/second. We run at 60fps so divide by 60.
+    // This means a door open costs 0.40%/s, NOT 0.40% per frame.
+    s.power -= drainPerSec() / 60;
+
+    // power-low warnings
+    if (s.power < 25 && s.power > lastPowerLowWarn - 5) {
+      SFX.powerLow(); lastPowerLowWarn = s.power;
+    }
+
+    if(s.power<=0 && !s.powerOut){
+      s.power=0; s.powerOut=true;
+      s.doorLeft=false; s.doorRight=false; s.camOpen=false; s.lightOn=false;
+      addLog('[!!!] POWER OUTAGE — ALL SYSTEMS OFFLINE','danger');
+      SFX.powerOut();
+      renderAll();
+      setTimeout(()=>{if(state.alive)doJumpscare(s.animatronics[Math.random()*s.animatronics.length|0]);},4500);
+      return;
+    }
+    if(s.powerOut) return;
+
+    s.time += 1/60;
+    const newHour = Math.min(6, (s.time/NIGHT_DURATION*6)|0);
+    if(newHour!==s.hour){ s.hour=newHour; SFX.hourChime(); addLog(`Hour ${HOURS[s.hour]}`,'dim'); }
+
+    if(Math.random()<0.07) moveAnimatronics();
+
+    // Foxy sprint
+    const foxy=s.animatronics.find(a=>a.id==='foxy');
+    if(foxy&&foxy.active){
+      const watched=s.camOpen&&s.selectedCam==='parts';
+      if(!watched){
+        foxy.threat=Math.min(4,foxy.threat+0.008);
+        if(foxy.threat>=4&&Math.random()<0.022){
+          foxy.currentRoom='officeL';
+          addLog('[!!!] FOXY IS SPRINTING DOWN THE HALL!','danger');
+          SFX.foxyRun();
+          attemptEntry(foxy); return;
+        }
+      } else {
+        foxy.threat=Math.max(0,foxy.threat-0.004);
+      }
+    }
+
+    if(s.hour>=6){s.won=true;clearInterval(tickInterval);SFX.win();showWinScreen();return;}
+    renderAll();
+  }
+
+  // ── CONTROLS ──────────────────────────────────────────────
+
+  function setLook(dir) {
+    if(!state||!state.alive||state.camOpen||state.powerOut) return;
+    state.look=dir; SFX.look(); renderFP(); renderButtons();
+  }
+
+  function toggleDoor(side) {
+    const s=state;
+    if(!s.alive||s.powerOut) return;
+    if(s.brokenDoor===side){addLog(`[!!] ${side.toUpperCase()} DOOR IS JAMMED OPEN`,'warn');SFX.alert();return;}
+    if(side==='left'){
+      s.doorLeft=!s.doorLeft;
+      addLog(`Left door: ${s.doorLeft?'[CLOSED]':'[OPENED]'}`,s.doorLeft?'warn':'info');
+      s.doorLeft ? SFX.doorClose() : SFX.doorOpen();
+    } else {
+      s.doorRight=!s.doorRight;
+      addLog(`Right door: ${s.doorRight?'[CLOSED]':'[OPENED]'}`,s.doorRight?'warn':'info');
+      s.doorRight ? SFX.doorClose() : SFX.doorOpen();
+    }
+    if(!s.camOpen) s.look=side==='left'?'left':'right';
+    renderAll();
+  }
+
+  function toggleLight() {
+    const s=state;
+    if(!s.alive||s.powerOut) return;
+    s.lightOn=!s.lightOn;
+    s.lightOn ? SFX.lightOn() : SFX.lightOff();
+    const flash=document.getElementById('light-flash');
+    flash.classList.add('on'); setTimeout(()=>flash.classList.remove('on'),130);
+    if(s.lightOn){
+      const atL=s.animatronics.some(a=>a.currentRoom==='officeL'&&a.active);
+      const atR=s.animatronics.some(a=>a.currentRoom==='officeR'&&a.active);
+      if(s.look==='left'&&atL) { addLog('[!!!] SOMETHING IS AT THE LEFT DOOR!','danger'); SFX.alert(); }
+      if(s.look==='right'&&atR){ addLog('[!!!] SOMETHING IS AT THE RIGHT DOOR!','danger'); SFX.alert(); }
+    }
+    renderAll();
+  }
+
+  function toggleCams() {
+    const s=state;
+    if(!s.alive||s.powerOut) return;
+    s.camOpen=!s.camOpen;
+    s.camOpen ? SFX.camUp() : SFX.camDown();
+    if(s.camOpen) s.look='forward';
+    addLog(`Cameras: ${s.camOpen?'ONLINE':'OFFLINE'}`,'info');
+    renderAll();
+  }
+
+  function selectCam(id) {
+    const s=state;
+    if(!s.alive) return;
+    s.selectedCam=id; SFX.camSwitch();
+    if(!s.camOpen){s.camOpen=true;s.look='forward';}
+    addLog(`→ ${ROOM_NAMES[id]||id}`,'dim');
+    renderAll();
+  }
+
+  // ── SCREENS ───────────────────────────────────────────────
+
+  function showDeathScreen(a) {
+    const s=state;
+    document.getElementById('overlay').classList.remove('hidden');
+    document.getElementById('overlay-title').textContent='YOU DIED';
+    document.getElementById('overlay-title').style.color='var(--red)';
+    document.getElementById('overlay-art').className='red';
+    document.getElementById('overlay-art').textContent=JUMPSCARES[0];
+    document.getElementById('overlay-sub').textContent=`${a.name} GOT YOU AT ${HOURS[s.hour]}`;
+    document.getElementById('overlay-stats').innerHTML=
+      `Night ${s.night} &nbsp;|&nbsp; ${HOURS[s.hour]} &nbsp;|&nbsp; Power: ${Math.round(s.power)}%<br>` +
+      `Modifier: [ ${s.modifier.name} ]`;
+    document.getElementById('overlay-btn').textContent='[ TRY AGAIN ]';
+    document.getElementById('overlay-btn').onclick=()=>startNight(s.night);
+  }
+
+  function showWinScreen() {
+    const s=state;
+    document.getElementById('overlay').classList.remove('hidden');
+    document.getElementById('overlay-title').textContent='6:00 AM';
+    document.getElementById('overlay-title').style.color='var(--green)';
+    document.getElementById('overlay-art').className='';
+    document.getElementById('overlay-art').textContent=
+`  * * * * * * * * * *
+  *                 *
+  *  YOU SURVIVED!  *
+  *                 *
+  * * * * * * * * * *`;
+    const score=Math.round(s.power*12*s.night+s.night*500);
+    document.getElementById('overlay-sub').textContent=`NIGHT ${s.night} COMPLETE`;
+    document.getElementById('overlay-stats').innerHTML=
+      `Power left: ${Math.round(s.power)}% &nbsp;|&nbsp; Score: +${score}<br>Night ${s.night+1} awaits...`;
+    const next=s.night<5?s.night+1:1;
+    document.getElementById('overlay-btn').textContent=s.night<5?`[ NIGHT ${next} ]`:'[ NEW GAME ]';
+    document.getElementById('overlay-btn').onclick=()=>startNight(next);
+  }
+
+  function startNight(night=1) {
+    clearInterval(tickInterval);
+    state=initState(night); state.modifier.fn(state);
+    activateForNight(night);
+    lastHour=-1; lastPowerLowWarn=100;
+    document.getElementById('overlay').classList.add('hidden');
+    document.getElementById('powerout-msg').classList.remove('on');
+    logEntries=[];
+    addLog(`=== NIGHT ${night} BEGINS ===`,'info');
+    addLog(`MODIFIER: [ ${state.modifier.name} ] ${state.modifier.desc}`,'warn');
+    if(state.brokenDoor) addLog(`[!!] ${state.brokenDoor.toUpperCase()} DOOR JAMMED OPEN ALL NIGHT`,'danger');
+    if(night===1){ addLog('TIP: [Q]/[E] look left/right, [F] light reveals the door','dim'); }
+    renderAll();
+    tickInterval=setInterval(tick, 1000/60);
+  }
+
+  function showTitle() {
+    document.getElementById('overlay').classList.remove('hidden');
+    document.getElementById('overlay-title').innerHTML='FIVE NIGHTS<br>AT THE TERMINAL';
+    document.getElementById('overlay-title').style.color='var(--green)';
+    document.getElementById('overlay-art').className='';
+    document.getElementById('overlay-art').textContent=
+`  +-----------------------------+
+  | o_o    o_o    o_o     /\\   |
+  | |_|    |_|    |_|    /  \\  |
+  | / \\    / \\    / \\  /|FOX| |
+  |  F      B      C   \\|___| |
+  +-----------------------------+
+    FAZBEAR TERMINAL  v3.0`;
+    document.getElementById('overlay-sub').textContent='FIRST-PERSON ASCII ROGUELIKE';
+    document.getElementById('overlay-stats').innerHTML=
+`Survive until 6:00 AM · 5 nights · Manage your power
+<br>
+<b>[Q]</b> Look Left &nbsp; <b>[W]</b> Forward &nbsp; <b>[E]</b> Look Right
+<b>[A]</b> Left Door &nbsp; <b>[D]</b> Right Door &nbsp; <b>[F]</b> Light &nbsp; <b>[C]</b> Cams
+<br><br>
+LIGHT + look direction = see what's at that door
+Watch CAM 3 (Parts) or FOXY will sprint the hall
+Each night rolls a random <b>MODIFIER</b>`;
+    document.getElementById('overlay-btn').textContent='[ BEGIN SHIFT ]';
+    document.getElementById('overlay-btn').onclick=()=>startNight(1);
+  }
+
+  // ── KEYBOARD ──────────────────────────────────────────────
+  document.addEventListener('keydown', e=>{
+    if(!state||!state.alive) return;
+    switch(e.key.toLowerCase()){
+      case 'q': setLook('left');    break;
+      case 'w': setLook('forward'); break;
+      case 'e': setLook('right');   break;
+      case 'a': toggleDoor('left'); break;
+      case 'd': toggleDoor('right');break;
+      case 'f': toggleLight();      break;
+      case 'c': toggleCams();       break;
+    }
+  });
+
+  // ── INIT ──────────────────────────────────────────────────
+  state=initState(1); renderAll(); showTitle();
+
+  return { startNight, toggleDoor, toggleLight, toggleCams, selectCam, setLook };
+})();
+</script>
+</body>
+</html>
